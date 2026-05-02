@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 try:
-    from fastapi import APIRouter, Request
+    from fastapi import APIRouter, Request, HTTPException
     from fastapi.responses import HTMLResponse, Response
     from fastapi.templating import Jinja2Templates
     _FASTAPI = True
@@ -70,7 +70,21 @@ if _FASTAPI:
 
     @router.get("/trace", response_class=HTMLResponse)
     def trace(request: Request) -> HTMLResponse:
-        return _html(request, "pages/trace_tree.html")
+        return _html(request, "pages/trace_tree.html", trace=None)
+
+    @router.get("/trace/{trace_id}", response_class=HTMLResponse)
+    def trace_detail(request: Request, trace_id: str) -> HTMLResponse:
+        """Render a single trace by its session ID."""
+        from burnmap.db.schema import get_db
+        from burnmap.api.trace import query_trace
+        db = get_db()
+        try:
+            result = query_trace(db, trace_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="Trace not found")
+            return _html(request, "pages/trace_tree.html", trace=result)
+        finally:
+            db.close()
 
     @router.get("/tools", response_class=HTMLResponse)
     def tools(request: Request) -> HTMLResponse:
